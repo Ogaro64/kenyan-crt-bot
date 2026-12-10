@@ -12,574 +12,170 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Write clean project files
+      - name: Extract clean Flutter project
         run: |
           rm -rf lib android pubspec.yaml *.dart apk.yml AndroidManifest.xml
-          mkdir -p android/app/src/main lib/models lib/services lib/screens
-
-          cat << 'PUBSPEC_EOF' > pubspec.yaml
-          name: kenyan_crt_android_bot
-          description: 24/7 Android MT4/MT5 CRT Trading Robot with Kenyan Broker Presets & MetaApi.
-          publish_to: 'none'
-          version: 1.0.0+1
-
-          environment:
-            sdk: '>=3.2.0 <4.0.0'
-
-          dependencies:
-            flutter:
-              sdk: flutter
-            cupertino_icons: ^1.0.8
-            http: ^1.2.2
-            flutter_secure_storage: ^9.2.2
-            flutter_foreground_task: ^8.13.0
-            intl: ^0.19.0
-
-          dev_dependencies:
-            flutter_test:
-              sdk: flutter
-            flutter_lints: ^4.0.0
-
-          flutter:
-            uses-material-design: true
-          PUBSPEC_EOF
-
-          cat << 'MANIFEST_EOF' > android/app/src/main/AndroidManifest.xml
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-              <uses-permission android:name="android.permission.WAKE_LOCK"/>
-              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-
-              <application
-                  android:label="CRT Mobile Bot"
-                  android:name="${applicationName}"
-                  android:icon="@mipmap/ic_launcher">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:launchMode="singleTop"
-                      android:theme="@style/LaunchTheme"
-                      android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
-                      android:hardwareAccelerated="true"
-                      android:windowSoftInputMode="adjustResize">
-                      <meta-data
-                        android:name="io.flutter.embedding.android.NormalTheme"
-                        android:resource="@style/NormalTheme"/>
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-
-                  <service
-                      android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
-                      android:foregroundServiceType="dataSync"
-                      android:exported="false" />
-
-                  <meta-data
-                      android:name="flutterEmbedding"
-                      android:value="2" />
-              </application>
-          </manifest>
-          MANIFEST_EOF
-
-          cat << 'MAIN_DART_EOF' > lib/main.dart
-          import 'package:flutter/material.dart';
-          import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-          import 'models/crt_models.dart';
-          import 'screens/home_screen.dart';
-          import 'screens/login_screen.dart';
-          import 'services/foreground_service.dart';
-          import 'services/secure_storage_service.dart';
-
-          Future<void> main() async {
-            WidgetsFlutterBinding.ensureInitialized();
-            FlutterForegroundTask.initCommunicationPort();
-            ForegroundServiceController.init();
-            final saved = await SecureStorageService().loadCredentials();
-            runApp(KenyanCrtBotApp(initialCreds: saved));
-          }
-
-          class KenyanCrtBotApp extends StatelessWidget {
-            final BrokerCredentials? initialCreds;
-            const KenyanCrtBotApp({super.key, this.initialCreds});
-
-            @override
-            Widget build(BuildContext context) {
-              return MaterialApp(
-                title: 'CRT Android Bot',
-                debugShowCheckedModeBanner: false,
-                theme: ThemeData.dark().copyWith(
-                  colorScheme: ColorScheme.fromSeed(seedColor: Colors.amber, brightness: Brightness.dark),
-                ),
-                home: initialCreds == null ? const LoginScreen() : HomeScreen(credentials: initialCreds!),
-              );
-            }
-          }
-          MAIN_DART_EOF
-
-          cat << 'MODELS_DART_EOF' > lib/models/crt_models.dart
-          enum PlatformType { mt4, mt5 }
-
-          enum TradingMode { scalping, dayTrading, swingTrading }
-
-          enum LotMode { fixed, autoRisk }
-
-          enum TpMode { usdTarget, crtOpposite }
-
-          enum CrtDirection { bullish, bearish }
-
-          class KenyanBrokerPresets {
-            static const List<String> servers = [
-              'ExnessKE-MT5Trial1',
-              'ExnessKE-MT5Real1',
-              'HFMarketsKE-Demo2',
-              'HFMarketsKE-Live2',
-              'PepperstoneKE-MT5-Demo01',
-              'PepperstoneKE-MT5-Live01',
-              'EGMSecurities-Demo',
-              'EGMSecurities-Live',
-              'XMGlobal-MT5',
-            ];
-          }
-
-          class BrokerCredentials {
-            final PlatformType platform;
-            final String serverName;
-            final String accountNumber;
-            final String password;
-            final String metaApiToken;
-            final String? metaApiAccountId;
-
-            const BrokerCredentials({
-              required this.platform,
-              required this.serverName,
-              required this.accountNumber,
-              required this.password,
-              required this.metaApiToken,
-              this.metaApiAccountId,
-            });
-
-            String get platformString => platform == PlatformType.mt4 ? 'mt4' : 'mt5';
-          }
-
-          class SymbolSpec {
-            final String canonicalName;
-            final String brokerSymbol;
-            final double contractSize;
-            final double tickSize;
-            final double tickValue;
-            final int digits;
-            final double minLot;
-            final double lotStep;
-
-            const SymbolSpec({
-              required this.canonicalName,
-              required this.brokerSymbol,
-              required this.contractSize,
-              required this.tickSize,
-              required this.tickValue,
-              required this.digits,
-              this.minLot = 0.01,
-              this.lotStep = 0.01,
-            });
-          }
-
-          class Candle {
-            final DateTime time;
-            final double open;
-            final double high;
-            final double low;
-            final double close;
-
-            const Candle({
-              required this.time,
-              required this.open,
-              required this.high,
-              required this.low,
-              required this.close,
-            });
-
-            factory Candle.fromMetaApiJson(Map<String, dynamic> json) {
-              return Candle(
-                time: DateTime.parse(json['time'] as String).toUtc(),
-                open: (json['open'] as num).toDouble(),
-                high: (json['high'] as num).toDouble(),
-                low: (json['low'] as num).toDouble(),
-                close: (json['close'] as num).toDouble(),
-              );
-            }
-          }
-
-          class CrtSignal {
-            final String canonicalSymbol;
-            final String brokerSymbol;
-            final CrtDirection direction;
-            final double crh;
-            final double crl;
-            final double entryPrice;
-            final double rawSweepExtreme;
-            final DateTime candle3Time;
-
-            const CrtSignal({
-              required this.canonicalSymbol,
-              required this.brokerSymbol,
-              required this.direction,
-              required this.crh,
-              required this.crl,
-              required this.entryPrice,
-              required this.rawSweepExtreme,
-              required this.candle3Time,
-            });
-          }
-
-          class BotConfig {
-            final TradingMode mode;
-            final LotMode lotMode;
-            final double fixedLot;
-            final double riskPercent;
-            final double maxSlUsd;
-            final TpMode tpMode;
-            final double tpUsd;
-            final double spreadBufferTicks;
-            final double trailingActivationTicks;
-            final double trailingStepTicks;
-            final bool londonKillzone;
-            final bool newYorkKillzone;
-
-            const BotConfig({
-              this.mode = TradingMode.dayTrading,
-              this.lotMode = LotMode.fixed,
-              this.fixedLot = 0.01,
-              this.riskPercent = 1.0,
-              this.maxSlUsd = 10.0,
-              this.tpMode = TpMode.usdTarget,
-              this.tpUsd = 20.0,
-              this.spreadBufferTicks = 15.0,
-              this.trailingActivationTicks = 150.0,
-              this.trailingStepTicks = 50.0,
-              this.londonKillzone = true,
-              this.newYorkKillzone = true,
-            });
-
-            String get crtTimeframe {
-              switch (mode) {
-                case TradingMode.scalping:
-                  return '15m';
-                case TradingMode.dayTrading:
-                  return '1h';
-                case TradingMode.swingTrading:
-                  return '1d';
-              }
-            }
-
-            BotConfig copyWith({
-              TradingMode? mode,
-              LotMode? lotMode,
-              double? fixedLot,
-              double? riskPercent,
-              double? maxSlUsd,
-              TpMode? tpMode,
-              double? tpUsd,
-              double? spreadBufferTicks,
-              double? trailingActivationTicks,
-              double? trailingStepTicks,
-              bool? londonKillzone,
-              bool? newYorkKillzone,
-            }) {
-              return BotConfig(
-                mode: mode ?? this.mode,
-                lotMode: lotMode ?? this.lotMode,
-                fixedLot: fixedLot ?? this.fixedLot,
-                riskPercent: riskPercent ?? this.riskPercent,
-                maxSlUsd: maxSlUsd ?? this.maxSlUsd,
-                tpMode: tpMode ?? this.tpMode,
-                tpUsd: tpUsd ?? this.tpUsd,
-                spreadBufferTicks: spreadBufferTicks ?? this.spreadBufferTicks,
-                trailingActivationTicks: trailingActivationTicks ?? this.trailingActivationTicks,
-                trailingStepTicks: trailingStepTicks ?? this.trailingStepTicks,
-                londonKillzone: londonKillzone ?? this.londonKillzone,
-                newYorkKillzone: newYorkKillzone ?? this.newYorkKillzone,
-              );
-            }
-          }
-          MODELS_DART_EOF
-
-          cat << 'STORAGE_DART_EOF' > lib/services/secure_storage_service.dart
-          import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-          import '../models/crt_models.dart';
-
-          class SecureStorageService {
-            static const _storage = FlutterSecureStorage(
-              aOptions: AndroidOptions(encryptedSharedPreferences: true),
-            );
-
-            static const _kPlatform = 'mt_platform';
-            static const _kServer = 'mt_server';
-            static const _kAccount = 'mt_account';
-            static const _kPassword = 'mt_password';
-            static const _kToken = 'metaapi_token';
-            static const _kMetaAccountId = 'metaapi_account_id';
-
-            Future<void> saveCredentials(BrokerCredentials creds) async {
-              await _storage.write(key: _kPlatform, value: creds.platformString);
-              await _storage.write(key: _kServer, value: creds.serverName);
-              await _storage.write(key: _kAccount, value: creds.accountNumber);
-              await _storage.write(key: _kPassword, value: creds.password);
-              await _storage.write(key: _kToken, value: creds.metaApiToken);
-              if (creds.metaApiAccountId != null) {
-                await _storage.write(key: _kMetaAccountId, value: creds.metaApiAccountId);
-              }
-            }
-
-            Future<BrokerCredentials?> loadCredentials() async {
-              final platformStr = await _storage.read(key: _kPlatform);
-              final server = await _storage.read(key: _kServer);
-              final account = await _storage.read(key: _kAccount);
-              final password = await _storage.read(key: _kPassword);
-              final token = await _storage.read(key: _kToken);
-              final metaId = await _storage.read(key: _kMetaAccountId);
-
-              if (server == null || account == null || password == null || token == null) {
-                return null;
-              }
-
-              return BrokerCredentials(
-                platform: platformStr == 'mt4' ? PlatformType.mt4 : PlatformType.mt5,
-                serverName: server,
-                accountNumber: account,
-                password: password,
-                metaApiToken: token,
-                metaApiAccountId: metaId,
-              );
-            }
-
-            Future<void> clearCredentials() async {
-              await _storage.deleteAll();
-            }
-          }
-          STORAGE_DART_EOF
-
-          cat << 'METAAPI_DART_EOF' > lib/services/meta_api_service.dart
-          import 'dart:convert';
-          import 'package:http/http.dart' as http;
-          import '../models/crt_models.dart';
-
-          class MetaApiService {
-            static const String _provBase = 'https://mt-provisioning-api-v1.agiliumtrade.agiliumtrade.ai';
-            static const String _clientBase = 'https://mt-client-api-v1.agiliumtrade.agiliumtrade.ai';
-            static const String _dataBase = 'https://mt-market-data-client-api-v1.agiliumtrade.agiliumtrade.ai';
-
-            Map<String, String> _headers(String token) => {
-                  'auth-token': token,
-                  'Content-Type': 'application/json',
-                };
-
-            Future<String> provisionAndConnect(BrokerCredentials creds) async {
-              String accountId;
-              if (creds.metaApiAccountId != null && creds.metaApiAccountId!.isNotEmpty) {
-                accountId = creds.metaApiAccountId!;
-                await _deployAccount(creds.metaApiToken, accountId);
-              } else {
-                final res = await http.post(
-                  Uri.parse('$_provBase/users/current/accounts'),
-                  headers: {
-                    ..._headers(creds.metaApiToken),
-                    'transaction-id': DateTime.now().millisecondsSinceEpoch.toString(),
-                  },
-                  body: jsonEncode({
-                    'name': 'CRT_${creds.serverName}_${creds.accountNumber}',
-                    'type': 'cloud',
-                    'login': creds.accountNumber,
-                    'password': creds.password,
-                    'server': creds.serverName,
-                    'platform': creds.platformString,
-                    'magic': 202607,
-                  }),
-                );
-                if (res.statusCode < 200 || res.statusCode >= 300) {
-                  throw Exception('MetaApi provision failed (${res.statusCode}):${res.body}');
-                }
-                final data = jsonDecode(res.body) as Map<String, dynamic>;
-                accountId = data['id'] as String;
-                await _deployAccount(creds.metaApiToken, accountId);
-              }
-
-              await _waitUntilConnected(creds.metaApiToken, accountId);
-              return accountId;
-            }
-
-            Future<void> _deployAccount(String token, String accountId) async {
-              final res = await http.post(
-                Uri.parse('$_provBase/users/current/accounts/$accountId/deploy'),
-                headers: _headers(token),
-              );
-              if (res.statusCode < 200 || res.statusCode >= 300) {
-                throw Exception('Deploy failed (${res.statusCode}):${res.body}');
-              }
-            }
-
-            Future<void> _waitUntilConnected(String token, String accountId) async {
-              for (int i = 0; i < 15; i++) {
-                final res = await http.get(
-                  Uri.parse('$_provBase/users/current/accounts/$accountId'),
-                  headers: _headers(token),
-                );
-                if (res.statusCode == 200) {
-                  final data = jsonDecode(res.body) as Map<String, dynamic>;
-                  if (data['connectionStatus'] == 'CONNECTED') return;
-                }
-                await Future.delayed(const Duration(seconds: 2));
-              }
-            }
-
-            Future> getAccountInformation(String token, String accountId) async {
-              final res = await http.get(
-                Uri.parse('$_clientBase/users/current/accounts/$accountId/account-information'),
-                headers: _headers(token),
-              );
-              if (res.statusCode != 200) throw Exception('Account info failed: ${res.body}');
-              return jsonDecode(res.body) as Map<String, dynamic>;
-            }
-
-            Future<List<String>> getMarketWatchSymbols(String token, String accountId) async {
-              final res = await http.get(
-                Uri.parse('$_clientBase/users/current/accounts/$accountId/symbols'),
-                headers: _headers(token),
-              );
-              if (res.statusCode != 200) throw Exception('Symbols fetch failed: ${res.body}');
-              final list = jsonDecode(res.body) as List<dynamic>;
-              return list.map((e) => e.toString()).toList();
-            }
-
-            Future> getSymbolSpecification(String token, String accountId, String symbol) async {
-              final res = await http.get(
-                Uri.parse('$_clientBase/users/current/accounts/$accountId/symbols/${Uri.encodeComponent(symbol)}/specification'),
-                headers: _headers(token),
-              );
-              if (res.statusCode != 200) throw Exception('Spec failed for $symbol:${res.body}');
-              return jsonDecode(res.body) as Map<String, dynamic>;
-            }
-
-            Future<List<Candle>> getHistoricalCandles(
-              String token,
-              String accountId,
-              String symbol,
-              String timeframe, {
-              int limit = 10,
-            }) async {
-              final res = await http.get(
-                Uri.parse('$_dataBase/users/current/accounts/$accountId/historical-market-data/symbols/${Uri.encodeComponent(symbol)}/timeframes/$timeframe/candles?limit=$limit'),
-                headers: _headers(token),
-              );
-              if (res.statusCode != 200) throw Exception('Candles failed for $symbol:${res.body}');
-              final raw = jsonDecode(res.body) as List<dynamic>;
-              final candles = raw.map((e) => Candle.fromMetaApiJson(e as Map<String, dynamic>)).toList();
-              candles.sort((a, b) => a.time.compareTo(b.time));
-              return candles;
-            }
-
-            Future<List>> getOpenPositions(String token, String accountId) async {
-              final res = await http.get(
-                Uri.parse('$_clientBase/users/current/accounts/$accountId/positions'),
-                headers: _headers(token),
-              );
-              if (res.statusCode != 200) return [];
-              final raw = jsonDecode(res.body) as List<dynamic>;
-              return raw.cast>();
-            }
-
-            Future<void> placeMarketOrder({
-              required String token,
-              required String accountId,
-              required String brokerSymbol,
-              required CrtDirection direction,
-              required double volume,
-              required double stopLoss,
-              required double takeProfit,
-            }) async {
-              final res = await http.post(
-                Uri.parse('$_clientBase/users/current/accounts/$accountId/trade'),
-                headers: _headers(token),
-                body: jsonEncode({
-                  'actionType': direction == CrtDirection.bullish ? 'ORDER_TYPE_BUY' : 'ORDER_TYPE_SELL',
-                  'symbol': brokerSymbol,
-                  'volume': volume,
-                  'stopLoss': stopLoss,
-                  'takeProfit': takeProfit,
-                  'comment': 'CRT_ANDROID_BOT',
-                }),
-              );
-              if (res.statusCode < 200 || res.statusCode >= 300) {
-                throw Exception('Order failed: ${res.body}');
-              }
-            }
-
-            Future<void> modifyPositionSlTp({
-              required String token,
-              required String accountId,
-              required String positionId,
-              required double stopLoss,
-              required double takeProfit,
-            }) async {
-              await http.post(
-                Uri.parse('$_clientBase/users/current/accounts/$accountId/trade'),
-                headers: _headers(token),
-                body: jsonEncode({
-                  'actionType': 'POSITION_MODIFY',
-                  'positionId': positionId,
-                  'stopLoss': stopLoss,
-                  'takeProfit': takeProfit,
-                }),
-              );
-            }
-
-            Future<void> closePosition({
-              required String token,
-              required String accountId,
-              required String positionId,
-            }) async {
-              await http.post(
-                Uri.parse('$_clientBase/users/current/accounts/$accountId/trade'),
-                headers: _headers(token),
-                body: jsonEncode({
-                  'actionType': 'POSITION_CLOSE_ID',
-                  'positionId': positionId,
-                }),
-              );
-            }
-          }
-          METAAPI_DART_EOF
-
-          cat << 'MAPPER_DART_EOF' > lib/services/symbol_mapper.dart
-          import '../models/crt_models.dart';
-          import 'meta_api_service.dart';
-
-          class SymbolMapper {
-            final MetaApiService _api;
-            SymbolMapper(this._api);
-
-            static const Map<String, List<String>> _aliases = {
-              'XAUUSD': ['XAUUSD', 'GOLD', 'XAUUSDm', 'XAUUSDc', 'XAUUSD.pro', 'XAUUSD#', 'XAU/USD'],
-              'XAGUSD': ['XAGUSD', 'SILVER', 'XAGUSDm', 'XAGUSDc', 'XAGUSD.pro', 'XAGUSD#', 'XAG/USD'],
-              'USDJPY': ['USDJPY', 'USDJPYm', 'USDJPYc', 'USDJPY.pro', 'USDJPY#', 'USD/JPY'],
-              'GBPUSD': ['GBPUSD', 'GBPUSDm', 'GBPUSDc', 'GBPUSD.pro', 'GBPUSD#', 'GBP/USD'],
-            };
-
-            Future> mapCoreSymbols(String token, String accountId) async {
-              final marketWatch = await _api.getMarketWatchSymbols(token, accountId);
-              final mapped = <String, SymbolSpec>{};
-
-              for (final entry in _aliases.entries) {
-                final canonical = entry.key;
-                final match = _findBestMatch(marketWatch, entry.value, canonical);
-                if (match == null) continue;
-
-                final spec = await _api.getSymbolSpecification(token, accountId, match);
-                mapped[canonical] = SymbolSpec(
-                  canonicalName: canonical,
-                  brokerSymbol: match,
-                  contractSize: (spec['contract
+          base64 -d << 'EOF' > /tmp/project.zip
+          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
