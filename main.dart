@@ -24,9 +24,14 @@ class KenyanCrtBotApp extends StatelessWidget {
       title: 'CRT Android Bot',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.amber, brightness: Brightness.dark),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.amber,
+          brightness: Brightness.dark,
+        ),
       ),
-      home: initialCreds == null ? const LoginScreen() : HomeScreen(credentials: initialCreds!),
+      home: initialCreds == null
+          ? const LoginScreen()
+          : HomeScreen(credentials: initialCreds!),
     );
   }
 }
