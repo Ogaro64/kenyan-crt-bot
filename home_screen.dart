@@ -106,6 +106,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  SymbolSpec? _findSpecForBrokerSymbol(String brokerSymbol) {
+    for (final s in _mapped.values) {
+      if (s.brokerSymbol == brokerSymbol) return s;
+    }
+    return null;
+  }
+
   Future<void> _runBotCycle() async {
     if (!_botRunning) return;
     final token = widget.credentials.metaApiToken;
@@ -123,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       for (final pos in positions) {
         final sym = pos['symbol'] as String;
-        final spec = _mapped.values.where((s) => s.brokerSymbol == sym).firstOrNull;
+        final spec = _findSpecForBrokerSymbol(sym);
         if (spec == null) continue;
         final dir = pos['type'] == 'POSITION_TYPE_BUY' ? CrtDirection.bullish : CrtDirection.bearish;
         final newSl = _engine.computeTrailingStop(
@@ -303,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   ExpansionTile(
-                    title: const Text('Risk, Lot Size & USD ($) Controls', style: TextStyle(fontWeight: FontWeight.bold)),
+                    title: const Text('Risk, Lot Size & USD (\$) Controls', style: TextStyle(fontWeight: FontWeight.bold)),
                     children: [
                       SwitchListTile(
                         title: const Text('Use Fixed Lot Size (off = Auto Risk %)'),
