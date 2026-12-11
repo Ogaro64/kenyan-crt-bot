@@ -115,10 +115,10 @@ class _HomeScreenState extends State<HomeScreen> {
  // Single driver for the trade loop: the foreground service tick
  // (every 15s). The old 20s fallback Timer ran a second, overlapping
  // loop on top of it and has been removed.
- final started = await ForegroundServiceController.requestPermissionsAndStart();
+ final result = await ForegroundServiceController.requestPermissionsAndStart();
  if (!mounted) return;
- if (!started) {
- _addLog('Bot NOT started: notification permission denied. Allow notifications and try again.');
+ if (result is ServiceRequestFailure) {
+ _addLog('Bot NOT started: ${result.error}.');
  return;
  }
  setState(() => _botRunning = true);

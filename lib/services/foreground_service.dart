@@ -38,12 +38,16 @@ class ForegroundServiceController {
  );
  }
 
- /// Starts the foreground service. Returns false when it could not start
- /// (notification permission denied) so the UI does not claim the bot is
- /// running. Battery-optimisation decline still proceeds, just less reliably.
- static Future<bool> requestPermissionsAndStart() async {
- final notificationsAllowed = await FlutterForegroundTask.requestNotificationPermission();
- if (!notificationsAllowed) return false;
+ /// Starts the foreground service and returns failures to the UI so it does
+ /// not claim the bot is running when permissions or startup fail.
+ /// Battery-optimisation decline still proceeds, just less reliably.
+ static Future<ServiceRequestResult> requestPermissionsAndStart() async {
+ final notificationPermission = await FlutterForegroundTask.requestNotificationPermission();
+ if (notificationPermission != NotificationPermission.granted) {
+ return ServiceRequestFailure(
+ error: StateError('Notification permission ${notificationPermission.name}'),
+ );
+ }
  if (!await FlutterForegroundTask.isIgnoringBatteryOptimizations) {
  await FlutterForegroundTask.requestIgnoreBatteryOptimization();
  }
