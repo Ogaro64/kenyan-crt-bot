@@ -1,0 +1,65 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      # The repo carries only the hand-edited AndroidManifest.xml under
+      # android/; the Gradle scaffolding is generated fresh each run.
+      # Back up everything hand-written so `flutter create` cannot
+      # overwrite it, then restore after generation.
+      - name: Backup hand-written files
+        run: |
+          mkdir -p /tmp/handwritten
+          cp -r lib /tmp/handwritten/lib
+          cp pubspec.yaml /tmp/handwritten/pubspec.yaml
+          cp android/app/src/main/AndroidManifest.xml /tmp/handwritten/AndroidManifest.xml
+
+      - name: Generate Android Gradle scaffolding
+        run: flutter create . --platforms=android --project-name kenyan_crt_android_bot --org com.ogaro
+
+      - name: Restore hand-written files
+        run: |
+          rm -rf lib
+          cp -r /tmp/handwritten/lib lib
+          cp /tmp/handwritten/pubspec.yaml pubspec.yaml
+          cp /tmp/handwritten/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          rm -f test/widget_test.dart
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        continue-on-error: true
+
+      # Release build signed with the debug key (Flutter template default):
+      # installable on a phone, but not Play-Store publishable.
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kenyan-crt-bot-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
